@@ -1,0 +1,93 @@
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: mongoDB
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongoData:/data/db
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
+      - MONGO_INITDB_DATABASE=${MONGO_DATABASE}
+    networks:
+      - fullstack-network
+  redis:
+    image: redis:8.2
+    container_name: redisDB
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisData:/data
+    environment:
+      REDIS_USER: ${REDIS_USER}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PORT: ${REDIS_PORT}
+      REDIS_HOST: ${REDIS_HOST}
+    command: ["redis-server","--requirepass","${REDIS_PASSWORD}"]
+    networks:
+      - fullstack-network
+  backend:
+    build: ./backend
+    image: backend-app-image:latest
+    container_name: backend-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/server
+      - /server/node_modules
+    env_file:
+      - .env
+      - ./backend/.env
+    depends_on:
+      - redis
+      - mongo
+    networks:
+      - fullstack-network
+  frontend:
+    build: ./frontend
+    image: frontend-app-image:latest
+    container_name: frontend-app
+    ports:
+      - 5173:5173
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules           # anonymous volume managed by docker
+    env_file:
+      - ./frontend/.env
+    depends_on:
+      - backend
+    networks:
+      - fullstack-network
+
+volumes:
+  mongoData:
+    name: mongoData
+  redisData:
+    name: redisData
+
+
+networks:
+  fullstack-network:
+    driver: bridge
+    name: fullstack-network    
+    
+
+
+
+# sudo docker compose up -d --build
+# sudo docker compose logs
+# sudo docker logs frontend-app
+# sudo docker logs backend-app
+# sudo docker logs redisDB
+# sudo docker logs mongoDB
+
+# sudo docker exec -it mongoDB mongosh -u mongoShiva -p secret --authenticationDatabase admin
+# or
+# sudo docker exec -it mongoDb bash
+# ->  mongosh "mongodb://mongoShiva:secret@mongo:27017/chaicode?authSource=admin"
+
+#sudo docker exec -it redisDB redis-cli
+#  ->  AUTH mypassword
+#  ->  ping
+# sudo docker compose down -v
